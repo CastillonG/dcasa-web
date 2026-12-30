@@ -64,6 +64,9 @@ header.top nav a:hover{opacity:1}
 .logo{display:block;height:auto}
 .mini-logo{display:flex;align-items:center;text-decoration:none;color:inherit}
 .mini-logo .logo{width:92px}
+.reset-order{background:none;border:0;padding:8px;margin-top:4px;font:inherit;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;width:100%}
+.reset-order:hover{color:var(--fg)}
+.ticket .reset-order{color:#ecdcae}.ticket .reset-order:hover{color:#fff}
 .cart-pill{background:var(--oro);color:var(--cafe);border-radius:10px;padding:8px 16px;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums;text-decoration:none;white-space:nowrap}
 @media (max-width:900px){header.top nav{display:none}}
 
@@ -519,6 +522,7 @@ footer .fine{width:100%;font-size:13px;color:#d9c189;border-top:1px solid rgba(2
           <label class="field">Cupón<input id="fCode" placeholder="Si ganaste en el juego" autocomplete="off"></label>
           <a class="btn btn-wa" id="sendWa" href="https://wa.me/526623551121" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#wa"/></svg>Enviar pedido por WhatsApp</a>
           <button class="btn btn-line" id="copyMsg" type="button">Copiar mensaje</button>
+          <button class="reset-order" id="resetOrder" type="button" hidden>Vaciar pedido y empezar de nuevo</button>
           <p class="status" id="status" role="status"></p>
         </aside>
       </div>
@@ -731,7 +735,10 @@ function renderTicket(){
   $("pillCount").textContent=count();
   $("sendWa").href="https://wa.me/"+WA+"?text="+encodeURIComponent(msg());
 }
-function refresh(){renderMenu();renderTicket();}
+function refresh(){renderMenu();renderTicket();$("resetOrder").hidden=!(count()||$("fName").value||$("fDate").value||$("fPlace").value);}
+$("resetOrder").addEventListener("click",()=>{Object.keys(qty).forEach(k=>qty[k]=0);boxes=[];asks.clear();
+  ["fName","fDate","fPlace"].forEach(id=>{const e=$(id);e.value="";e.dispatchEvent(new Event("input",{bubbles:true}));});
+  $("status").textContent="";refresh();toast("Listo, tu pedido quedó vacío");});
 function renderBox(){
   $("boxview").innerHTML=box.map((f,i)=>f?`<button type="button" class="slot full" data-i="${i}" aria-label="Quitar ${short[f]}">${svgB(f)}</button>`:`<button type="button" class="slot" data-i="${i}" aria-label="Lugar vacío" tabindex="-1">Lugar ${i+1}</button>`).join("");
   const n=box.filter(Boolean).length;
@@ -774,7 +781,7 @@ $("addBox").addEventListener("click",()=>{
   if(box.some(x=>!x)){toast("Llena los 4 lugares primero");return;}
   boxes.push(box.slice());box=[null,null,null,null];renderBox();refresh();toast("Caja agregada al pedido");
 });
-["fName","fDate","fPlace","fCode"].forEach(id=>$(id).addEventListener("input",renderTicket));
+["fName","fDate","fPlace","fCode"].forEach(id=>$(id).addEventListener("input",refresh));
 /* Antojómetro */
 const ans={};
 function pick(){const{a,b}=ans;if(a==="puro")return b==="cruji"?"brookie":"clasico";if(a==="extra")return b==="cruji"?"oreo":(M%2?"ferrero":"reeses");return null;}
