@@ -188,6 +188,14 @@ header.top nav a:hover{opacity:1}
 .stage canvas{display:block;width:100%;height:260px;cursor:pointer}
 .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:rgba(67,17,15,.8);color:#fbefc0;padding:16px}
 .overlay h3{font-size:28px}
+.g-mail{display:grid;gap:8px;width:min(100%,420px);text-align:left}
+.g-mail label{font-size:14px;color:#ecdcae}
+.g-mail-row{display:flex;gap:8px}
+.g-mail input{flex:1;min-width:0;border-radius:10px;border:1px solid rgba(251,239,192,.35);background:rgba(251,239,192,.1);color:#fbefc0;padding:10px 12px;font:inherit;font-size:16px}
+.g-mail input::placeholder{color:rgba(251,239,192,.55)}
+.g-mail input:focus{outline:2px solid #f4c77b;outline-offset:1px}
+.g-mail small{min-height:1em;color:#f4c77b;font-size:13px}
+@media (max-width:480px){.g-mail-row{flex-direction:column}}
 .overlay p{font-size:16px;color:#ecdcae;max-width:36ch}
 .coupon{font:600 26px var(--f-display);letter-spacing:.06em;font-variant-numeric:tabular-nums;background:#fbefc0;color:#43110f;border-radius:12px;padding:6px 16px;border:2px dashed #c9433a}
 .arcade .fine{font-size:14px;color:#d9c189;padding:12px 6px 2px}
@@ -491,6 +499,11 @@ footer .fine{width:100%;font-size:13px;color:#d9c189;border-top:1px solid rgba(2
           <div class="overlay" id="gOverlay">
             <h3 id="gTitle">¿Listo para jugar?</h3>
             <p id="gMsg">Llega a 30 segundos sin chocar y te ganas 20% en tu primera compra mayor a $100.</p>
+            <form class="g-mail" id="gMail" hidden novalidate>
+              <label for="gEmail">Tu correo para desbloquear el cupón</label>
+              <div class="g-mail-row"><input id="gEmail" type="email" inputmode="email" autocomplete="email" placeholder="tucorreo@gmail.com" required><button class="btn btn-oro" type="submit">Ver mi cupón</button></div>
+              <small id="gMailErr" role="alert"></small>
+            </form>
             <div class="coupon" id="gCoupon" hidden></div>
             <button class="btn btn-oro" id="gStart" type="button">Jugar</button>
           </div>
@@ -613,6 +626,8 @@ footer .fine{width:100%;font-size:13px;color:#d9c189;border-top:1px solid rgba(2
 <script>
 {
 const WA="526623551121";
+/* Pega aquí la URL de tu Apps Script (termina en /exec) para guardar los correos del juego en tu Google Sheet */
+const CORREOS_URL="";
 const $=id=>document.getElementById(id);
 const money=n=>"$"+Math.round(n).toLocaleString("es-MX");
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -702,6 +717,7 @@ function msg(){
   let t="Hola D´CASA"+(name?", soy "+name:"")+". Quiero hacer este pedido:\n"+(L.length?L.join("\n"):"(sin productos todavía)");
   const d=discount();
   if(d)t+="\nCupón "+code+" (20% primera compra): −"+money(d);else if(code)t+="\nCupón: "+code+" (por revisar)";
+  if(code&&store.get("dcasa-correo"))t+="\nCorreo del cupón: "+store.get("dcasa-correo");
   t+="\nTotal estimado: "+money(subtotal()-d);
   if(okDate(date))t+="\nPara: "+new Date(date+"T12:00").toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long"});
   if(place)t+="\nEntrega en: "+place;
@@ -909,14 +925,26 @@ renderBox();refresh();
   function start(){reset();state="run";$("gOverlay").hidden=true;last=performance.now();requestAnimationFrame(loop);}
   function lose(){state="over";draw();
     $("gTitle").textContent="Chocaste";$("gMsg").textContent="Llegaste a "+t.toFixed(1)+" segundos. Te faltaron "+(GOAL-t).toFixed(1)+". Inténtalo otra vez.";
-    $("gCoupon").hidden=true;$("gStart").textContent="Jugar otra vez";$("gOverlay").hidden=false;}
-  function win(){state="won";$("gTime").textContent="30.0 s";$("gMeter").style.width="100%";draw();
-    let code=store.get("dcasa-cupon");
-    if(!code){const ch="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";code="DCASA20-";for(let i=0;i<4;i++)code+=ch[Math.floor(Math.random()*ch.length)];store.set("dcasa-cupon",code);}
+    $("gCoupon").hidden=true;$("gMail").hidden=true;$("gStart").hidden=false;$("gStart").textContent="Jugar otra vez";$("gOverlay").hidden=false;}
+  function showCode(code){
     $("fCode").value=code;renderTicket();
     $("gTitle").textContent="Ganaste 20%";$("gMsg").textContent="Tu cupón ya está en tu pedido. Aplica en tu primera compra mayor a $100.";
-    $("gCoupon").textContent=code;$("gCoupon").hidden=false;$("gStart").textContent="Jugar otra vez";$("gOverlay").hidden=false;
+    $("gMail").hidden=true;$("gCoupon").textContent=code;$("gCoupon").hidden=false;$("gStart").hidden=false;$("gStart").textContent="Jugar otra vez";$("gOverlay").hidden=false;
     toast("Cupón "+code+" agregado a tu pedido");}
+  function win(){state="won";$("gTime").textContent="30.0 s";$("gMeter").style.width="100%";draw();
+    const code=store.get("dcasa-cupon");
+    if(code&&store.get("dcasa-correo")){showCode(code);return;}
+    $("gTitle").textContent="Lo lograste";$("gMsg").textContent="Escribe tu correo y te mostramos tu cupón de 20%.";
+    $("gCoupon").hidden=true;$("gStart").hidden=true;$("gMail").hidden=false;$("gMailErr").textContent="";$("gOverlay").hidden=false;
+    setTimeout(()=>$("gEmail").focus({preventScroll:true}),50);}
+  $("gMail").addEventListener("submit",e=>{e.preventDefault();
+    const mail=$("gEmail").value.trim().toLowerCase();
+    if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(mail)){$("gMailErr").textContent="Revisa tu correo, parece que le falta algo.";$("gEmail").focus();return;}
+    let code=store.get("dcasa-cupon");
+    if(!code){const ch="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";code="DCASA20-";for(let i=0;i<4;i++)code+=ch[Math.floor(Math.random()*ch.length)];store.set("dcasa-cupon",code);}
+    store.set("dcasa-correo",mail);
+    if(CORREOS_URL)try{fetch(CORREOS_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({correo:mail,cupon:code,pagina:location.hostname||"web"})}).catch(()=>{});}catch(_){}
+    showCode(code);});
   $("gStart").addEventListener("click",e=>{e.stopPropagation();start();});
   $("stage").addEventListener("pointerdown",e=>{if(state==="run"){e.preventDefault();jump();}});
   addEventListener("keydown",e=>{if(state!=="run")return;if((e.code==="Space"||e.code==="ArrowUp")&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();jump();}});
